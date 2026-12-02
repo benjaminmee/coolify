@@ -10,6 +10,8 @@
 ## DOCKER_POOL_FORCE_OVERRIDE - Force override Docker address pool configuration, also when Docker must restart with running containers (default: false)
 ## AUTOUPDATE - Set to "false" to disable auto-updates
 ## REGISTRY_URL - Custom registry URL for Docker images (default: docker.io)
+## DOCKER_HUB_REGISTRY_URL - Registry or mirror for the Docker Hub images postgres and redis (default: docker.io)
+## CDN_URL - Custom CDN base URL for versions.json, compose files and upgrade scripts (default: https://cdn.coollabs.io)
 
 ## Arguments that can be passed:
 ## --preview or --nightly - Install the newest version of the preview or nightly channel and switch the instance to that update channel
@@ -31,6 +33,15 @@ DATE=$(date +"%Y%m%d-%H%M%S")
 
 OS_TYPE=$(grep -w "ID" /etc/os-release | cut -d "=" -f 2 | tr -d '"')
 ENV_FILE="/data/coolify/source/.env"
+CDN_URL_PROVIDED=false
+if [ -n "${CDN_URL:-}" ]; then
+    CDN_URL_PROVIDED=true
+elif [ -f "$ENV_FILE" ]; then
+    CDN_URL=$(sed -n 's/^CDN_URL=//p' "$ENV_FILE" | tail -n 1 | tr -d "\"'")
+fi
+CDN_URL="${CDN_URL%/}"
+CDN_URL="${CDN_URL:-https://cdn.coollabs.io}"
+CDN="${CDN_URL}${CDN#https://cdn.coollabs.io}"
 DOCKER_VERSION="latest"
 # TODO: Ask for a user
 CURRENT_USER=$USER
@@ -548,7 +559,7 @@ if [ "$OS_TYPE" = 'amzn' ]; then
 fi
 
 # Fetch versions.json once and parse all values from it
-VERSIONS_JSON=$(curl -L --silent https://cdn.coollabs.io/coolify/versions.json)
+VERSIONS_JSON=$(curl -L --silent "$CDN_URL/coolify/versions.json")
 CHANNEL_VERSIONS=$(echo "$VERSIONS_JSON" | sed -n "/^    \"$CHANNEL\": {/,/^    }/p")
 LATEST_VERSION=$(echo "$CHANNEL_VERSIONS" | sed -n '/"coolify"/,/}/s/.*"version": *"\([^"]*\)".*/\1/p' | head -n 1)
 LATEST_HELPER_VERSION=$(echo "$CHANNEL_VERSIONS" | sed -n '/"helper"/,/}/s/.*"version": *"\([^"]*\)".*/\1/p' | head -n 1)
@@ -1028,6 +1039,14 @@ fi
 if [ -n "${REGISTRY_URL+x}" ]; then
     # Only update if REGISTRY_URL was explicitly provided
     update_env_var "REGISTRY_URL" "$REGISTRY_URL"
+fi
+
+if [ "$CDN_URL_PROVIDED" = true ]; then
+    update_env_var "CDN_URL" "$CDN_URL"
+fi
+
+if [ -n "${DOCKER_HUB_REGISTRY_URL:-}" ]; then
+    update_env_var "DOCKER_HUB_REGISTRY_URL" "$DOCKER_HUB_REGISTRY_URL"
 fi
 
 if [ "$AUTOUPDATE" = "false" ]; then

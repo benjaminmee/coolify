@@ -5,6 +5,11 @@ CDN="https://cdn.coollabs.io/coolify"
 LATEST_IMAGE=${1:-latest}
 LATEST_HELPER_VERSION=${2:-latest}
 ENV_FILE="/data/coolify/source/.env"
+if [ -z "${CDN_URL:-}" ] && [ -f "$ENV_FILE" ]; then
+    CDN_URL=$(sed -n 's/^CDN_URL=//p' "$ENV_FILE" | tail -n 1 | tr -d "\"'")
+fi
+CDN_URL="${CDN_URL%/}"
+CDN="${CDN_URL:-https://cdn.coollabs.io}${CDN#https://cdn.coollabs.io}"
 if [ -n "${3+x}" ]; then
     REGISTRY_URL="$3"
 elif [ -f "$ENV_FILE" ] && grep -q "^REGISTRY_URL=" "$ENV_FILE"; then
